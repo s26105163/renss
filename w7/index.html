@@ -268,14 +268,14 @@
   </div>
 
   <!-- Toast 提示訊息 -->
-  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-black/85 text-white text-xs font-medium shadow-lg backdrop-blur-md transition-opacity">
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-black/85 text-white text-xs font-medium shadow-lg backdrop-blur-md transition-opacity text-center max-w-[90vw]">
   </div>
 
   <script>
     // =========================================================================
-    // 【三、後端 API 串接規格】
+    // 【三、後端 API 串接規格】已更新為最新 GAS 部署網址
     // =========================================================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzKWaeEPLjAdK0Qyndlfrp-oUZhjk2zXCSNGsCo1UUVbzhQ2OxBZotSeQuCQ75ueNTm/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbw2vMkcKdHFJiPjdeFKfpTOjeGMwtRvBVYtew2FRH9eRTGnEI4V8_XXbZDhsGT0X7J0ow/exec";
 
     // =========================================================================
     // 全域狀態管理
@@ -332,7 +332,7 @@
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         toastEl.classList.add("hidden");
-      }, 2600);
+      }, 3200);
     }
 
     // Haversine 公式計算兩點距離（公尺）
@@ -517,7 +517,6 @@
         await navigator.clipboard.writeText(shareUrl);
         showToast("📋 已複製邀請連結！快傳給好友加入吧");
       } catch (err) {
-        // 備援複製方式
         const tempInput = document.createElement("input");
         tempInput.value = shareUrl;
         document.body.appendChild(tempInput);
@@ -604,9 +603,13 @@
       publishBtn.textContent = "⏳ 上傳發佈中...";
 
       try {
-        // 嚴格鎖定 POST API 規格
+        // 使用 text/plain;charset=utf-8 避免瀏覽器發送 OPTIONS preflight 導致 GAS 報錯
         const response = await fetch(GAS_API_URL, {
           method: "POST",
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
           body: JSON.stringify({
             action: "checkin",
             room: roomCode,
@@ -618,9 +621,17 @@
           })
         });
 
-        const result = await response.json();
-        if (result && result.success === false) {
-          throw new Error(result.message || "伺服器回傳失敗");
+        const rawText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(rawText);
+        } catch (parseErr) {
+          console.error("GAS 回傳非 JSON 內容:", rawText);
+          throw new Error("GAS 回傳格式異常，請確認部署權限已設為「所有人」");
+        }
+
+        if (!result || result.success === false) {
+          throw new Error(result.message || result.error || "伺服器寫入失敗");
         }
 
         showToast("🎉 自拍打卡成功發佈到地圖！");
@@ -630,7 +641,7 @@
         await fetchRoomPins();
       } catch (err) {
         console.error("Checkin POST error:", err);
-        showToast("❌ 發佈失敗，請檢查網路或 GAS 部署權限");
+        showToast("❌ 發佈失敗：" + (err.message || "請檢查網路或 GAS 部署權限"));
       } finally {
         publishBtn.disabled = false;
         publishBtn.textContent = "📍 發佈到地圖";
@@ -644,7 +655,6 @@
       if (!roomCode || !map) return;
 
       try {
-        // 嚴格鎖定 GET API 規格
         const url = `${GAS_API_URL}?room=${encodeURIComponent(roomCode)}`;
         const response = await fetch(url);
         const data = await response.json();
@@ -742,7 +752,6 @@
           closeButton: true
         });
 
-        // 綁定動態 DOM 建立函式
         marker.bindPopup(popup);
 
         marker.on("popupopen", () => {
