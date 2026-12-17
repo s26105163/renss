@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>宿舍物品借用系統 — Dorm Inventory System</title>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html {
+      scroll-behavior: smooth;
+      background-color: #0f172a;
+    }
+    body {
+      font-family: "Noto Sans TC", Inter, system-ui, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    /* Ensure native controls render cleanly in dark mode */
+    select, input, textarea {
+      color-scheme: dark;
+    }
+    select option {
+      background-color: #1e293b;
+      color: #f8fafc;
+    }
+    /* Subtle fade-in animation */
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-[#0f172a] text-[#f8fafc] min-h-screen flex flex-col antialiased">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="bg-[#1e293b] border-b border-[#334155] sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="appTitle" class="text-lg sm:text-xl font-bold text-[#f8fafc] leading-tight">宿舍物品借用系統</h1>
+          <p id="appSubtitle" class="text-xs text-[#94a3b8]">Dorm Inventory System</p>
+        </div>
+      </div>
+
+      <!-- Controls: Connection Status, Sync, Language Toggle -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Connection Indicator -->
+        <span id="connBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium bg-slate-800/80 text-[#94a3b8] border border-[#334155]">
+          <span id="connDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="connText">連線中...</span>
+        </span>
+
+        <!-- Manual Sync / Refresh Button -->
+        <button id="btnSync" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#f8fafc] bg-slate-700/70 hover:bg-slate-600/80 border border-[#334155] transition-colors disabled:opacity-60">
+          <svg id="syncIcon" class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="btnSyncText">重新整理</span>
+        </button>
+
+        <!-- Language Toggle (繁中 / EN) -->
+        <button id="btnLangToggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 border border-indigo-500/30 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+          </svg>
+          <span id="langToggleLabel">繁中 / EN</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Navigation Tabs (2 Tabs Only) -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex gap-2 border-t border-[#334155]/60 sm:border-t-0">
+      <button id="tabBtnForm" type="button" class="relative px-4 py-3 text-sm font-semibold text-indigo-400 border-b-2 border-indigo-500 transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span id="tabFormLabel">借用登記</span>
+      </button>
+      <button id="tabBtnMonitor" type="button" class="relative px-4 py-3 text-sm font-medium text-[#94a3b8] hover:text-[#f8fafc] border-b-2 border-transparent transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span id="tabMonitorLabel">借用紀錄與歸還</span>
+        <span id="badgeBorrowedCount" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-5">
+
+    <!-- Toast Notification Container (No window.alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+    <!-- Inline Error / Retry Banner -->
+    <div id="errorBanner" class="hidden rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 fade-in">
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div>
+          <p id="errorBannerTitle" class="text-sm font-semibold text-rose-200">無法連線至 Google 試算表資料庫</p>
+          <p id="errorBannerDetail" class="text-xs text-rose-300/80 mt-0.5">-</p>
+        </div>
+      </div>
+      <button id="btnRetryFetch" type="button" class="shrink-0 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition">
+        重試連線
+      </button>
+    </div>
+
+    <!-- ===== TAB 1: BORROW FORM ===== -->
+    <section id="sectionForm" class="fade-in">
+      <div class="bg-[#1e293b] rounded-2xl border border-[#334155] shadow-sm overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-[#334155]">
+          <h2 id="formHeading" class="text-base font-semibold text-[#f8fafc]">物品借用登記表</h2>
+          <p id="formDesc" class="text-xs text-[#94a3b8] mt-0.5">僅列出目前狀態為「Available」的可借用物品，並請上傳學生證照片。</p>
+        </div>
+
+        <form id="borrowForm" class="p-5 sm:p-6 space-y-5" novalidate>
+          <!-- Item Dropdown -->
+          <div>
+            <label for="inputItem" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+              <span id="labelItem">選擇借用物品</span> <span class="text-rose-400">*</span>
+            </label>
+            <select id="inputItem" required class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+              <option value="">-- 載入物品中 --</option>
+            </select>
+            <p id="noAvailableHint" class="hidden text-xs text-amber-400 mt-1.5">目前沒有可借用的物品，請先至「借用紀錄與歸還」辦理歸還或點擊重新整理。</p>
+          </div>
+
+          <!-- Borrower Name & Room/Student ID -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="inputBorrower" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+                <span id="labelBorrower">借用人姓名</span> <span class="text-rose-400">*</span>
+              </label>
+              <input id="inputBorrower" type="text" required placeholder="例如：陳小明 / Alex Chen" class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+            <div>
+              <label for="inputRoomId" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+                <span id="labelRoomId">房號 / 學號</span> <span class="text-rose-400">*</span>
+              </label>
+              <input id="inputRoomId" type="text" required placeholder="例如：304 / B1120001" class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+
+          <!-- Borrow Date & Expected Return Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="inputBorrowDate" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+                <span id="labelBorrowDate">借用日期與時間</span> <span class="text-rose-400">*</span>
+              </label>
+              <input id="inputBorrowDate" type="datetime-local" required class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+            <div>
+              <label for="inputReturnDate" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+                <span id="labelReturnDate">預計歸還日期與時間</span> <span class="text-rose-400">*</span>
+              </label>
+              <input id="inputReturnDate" type="datetime-local" required class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+
+          <!-- Optional Notes -->
+          <div>
+            <label for="inputNotes" class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+              <span id="labelNotes">備註</span> <span id="labelOptional" class="text-[#94a3b8] font-normal">(選填)</span>
+            </label>
+            <textarea id="inputNotes" rows="2" placeholder="例如：宿舍活動使用、臨時急需..." class="w-full rounded-xl border border-[#334155] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition resize-none"></textarea>
+          </div>
+
+          <!-- Student ID Card Photo Upload -->
+          <div>
+            <label class="block text-sm font-medium text-[#f8fafc] mb-1.5">
+              <span id="labelPhoto">學生證照片</span> <span class="text-rose-400">*</span>
+            </label>
+            <div class="rounded-xl border-2 border-dashed border-[#334155] bg-[#0f172a] p-4 sm:p-5 text-center hover:border-indigo-500/70 transition-colors">
+              <input id="inputPhoto" type="file" accept="image/*" capture="environment" class="hidden" />
+              <label for="inputPhoto" class="cursor-pointer flex flex-col items-center justify-center gap-2">
+                <div class="w-11 h-11 rounded-full bg-indigo-500/15 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </div>
+                <span id="uploadCta" class="text-sm font-medium text-indigo-400">點擊拍攝或選擇學生證照片</span>
+                <span id="uploadHint" class="text-xs text-[#94a3b8]">自動壓縮圖片（最大寬度 1000px，JPEG 品質 0.72）並轉為 Base64 上傳至 Google 雲端硬碟</span>
+              </label>
+
+              <!-- Live Preview & Compression Stats -->
+              <div id="photoPreviewWrap" class="hidden mt-4 pt-4 border-t border-[#334155] flex flex-col sm:flex-row items-center gap-4 text-left">
+                <img id="photoPreviewImg" src="" alt="Student ID Preview" class="w-44 h-28 object-cover rounded-lg border border-[#334155] bg-[#1e293b]" />
+                <div class="flex-1 space-y-1 text-xs">
+                  <p id="previewReadyTitle" class="font-semibold text-[#f8fafc]">照片已壓縮就緒</p>
+                  <p class="text-[#94a3b8]"><span id="labelOrigSize">原始大小：</span><span id="sizeOriginal" class="font-medium text-[#f8fafc]">-</span></p>
+                  <p class="text-[#94a3b8]"><span id="labelCompSize">壓縮後大小：</span><span id="sizeCompressed" class="font-medium text-emerald-400">-</span></p>
+                  <button id="btnRemovePhoto" type="button" class="mt-2 inline-flex items-center gap-1 text-rose-400 hover:text-rose-300 font-medium transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span id="btnRemovePhotoText">移除 / 重新選擇</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Submit Row -->
+          <div class="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="formFooterNote" class="text-xs text-[#94a3b8]">送出後將同步寫入 Google 試算表與雲端硬碟 CardPic 資料夾。</p>
+            <button id="btnSubmit" type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed">
+              <span id="btnSubmitText">送出借用登記</span>
+              <svg id="btnSubmitSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== TAB 2: MONITORING & RETURN ===== -->
+    <section id="sectionMonitor" class="hidden fade-in space-y-5">
+      <!-- Compact Counts -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-[#1e293b] rounded-2xl border border-[#334155] p-4">
+          <p id="statAvailLabel" class="text-xs font-medium text-[#94a3b8]">可借用</p>
+          <p id="statAvailable" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="bg-[#1e293b] rounded-2xl border border-[#334155] p-4">
+          <p id="statBorrowedLabel" class="text-xs font-medium text-[#94a3b8]">借出中</p>
+          <p id="statBorrowed" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+        </div>
+        <div class="bg-[#1e293b] rounded-2xl border border-[#334155] p-4">
+          <p id="statReturnedLabel" class="text-xs font-medium text-[#94a3b8]">已歸還</p>
+          <p id="statReturned" class="text-2xl font-bold text-indigo-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Search & Filter Panel -->
+      <div class="bg-[#1e293b] rounded-2xl border border-[#334155] overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-[#334155] flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+          <div class="relative flex-1 max-w-md">
+            <svg class="w-4 h-4 text-[#94a3b8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+            <input id="inputSearch" type="text" placeholder="搜尋單號、物品編號/名稱、借用人或學號..." class="w-full rounded-xl border border-[#334155] bg-[#0f172a] pl-10 pr-3.5 py-2 text-sm text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="filterPrefix" class="text-xs font-medium text-[#94a3b8] hidden sm:inline">狀態：</span>
+            <div class="inline-flex rounded-xl bg-[#0f172a] p-1 border border-[#334155]">
+              <button type="button" data-filter="all" id="filterBtnAll" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500 text-white transition">全部</button>
+              <button type="button" data-filter="borrowed" id="filterBtnBorrowed" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] transition">借出中</button>
+              <button type="button" data-filter="returned" id="filterBtnReturned" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] transition">已歸還</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#0f172a]/70 border-b border-[#334155] text-xs font-semibold text-[#94a3b8] uppercase tracking-wider">
+                <th id="thTx" class="px-5 py-3.5">單號</th>
+                <th id="thItem" class="px-5 py-3.5">物品資訊</th>
+                <th id="thBorrower" class="px-5 py-3.5">借用人 / 房號學號</th>
+                <th id="thDates" class="px-5 py-3.5">借用 / 預計 / 實際時間</th>
+                <th id="thStatus" class="px-5 py-3.5">狀態</th>
+                <th id="thActions" class="px-5 py-3.5 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBodyDesktop" class="divide-y divide-[#334155]/70 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div id="cardListMobile" class="md:hidden divide-y divide-[#334155]"></div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-12 px-4 text-center">
+          <div class="w-12 h-12 rounded-full bg-slate-800 text-[#94a3b8] flex items-center justify-center mx-auto mb-3 border border-[#334155]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+            </svg>
+          </div>
+          <p id="emptyTitle" class="text-sm font-medium text-[#f8fafc]">找不到符合條件的借用紀錄</p>
+          <p id="emptyDesc" class="text-xs text-[#94a3b8] mt-1">請嘗試調整搜尋關鍵字或篩選條件。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-[#334155] bg-[#1e293b] mt-auto">
+    <div id="footerText" class="max-w-5xl mx-auto px-4 sm:px-6 py-4 text-center text-xs text-[#94a3b8]">
+      宿舍物品借用系統 &bull; 已即時串接 Google Apps Script、Google 試算表與雲端硬碟。
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: STUDENT ID PHOTO PREVIEW ==================== -->
+  <div id="modalPhoto" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs">
+    <div class="bg-[#1e293b] border border-[#334155] rounded-2xl shadow-xl max-w-lg w-full overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-[#334155] flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="modalPhotoTitle" class="text-base font-semibold text-[#f8fafc]">學生證照片預覽</h3>
+          <p id="modalPhotoSub" class="text-xs text-[#94a3b8] mt-0.5 truncate">-</p>
+        </div>
+        <button id="btnClosePhotoX" type="button" class="p-1.5 rounded-lg text-[#94a3b8] hover:text-[#f8fafc] hover:bg-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 bg-[#0f172a] flex flex-col items-center justify-center gap-3 min-h-[200px]">
+        <img id="modalPhotoImg" src="" alt="Student ID Card" class="max-h-80 w-auto rounded-xl border border-[#334155] object-contain bg-[#1e293b]" />
+        <p id="modalPhotoFallbackMsg" class="hidden text-xs text-amber-300 text-center">若圖片無法直接顯示，請點擊下方連結開啟 Google 雲端硬碟檢視。</p>
+      </div>
+      <div class="px-5 py-3 border-t border-[#334155] flex items-center justify-between gap-2">
+        <a id="modalPhotoLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
+          在 Google 雲端硬碟開啟原圖
+        </a>
+        <button id="btnClosePhoto" type="button" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-[#f8fafc] text-sm font-medium transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RETURN ==================== -->
+  <div id="modalReturn" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs">
+    <div class="bg-[#1e293b] border border-[#334155] rounded-2xl shadow-xl max-w-sm w-full overflow-hidden fade-in">
+      <div class="p-6 text-center">
+        <div class="w-12 h-12 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h3 id="modalReturnTitle" class="text-base font-semibold text-[#f8fafc]">確認歸還</h3>
+        <p id="modalReturnText" class="text-sm text-[#94a3b8] mt-1.5">-</p>
+      </div>
+      <div class="px-5 py-3.5 bg-[#0f172a]/70 border-t border-[#334155] flex gap-2.5 justify-end">
+        <button id="btnCancelReturn" type="button" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-[#f8fafc] text-sm font-medium transition">取消</button>
+        <button id="btnConfirmReturn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold transition disabled:opacity-60">
+          <span id="btnConfirmReturnText">確認歸還</span>
+          <svg id="btnReturnSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    // CRITICAL LIVE GOOGLE APPS SCRIPT WEB APP URL
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxgsP0wuwYBIPMSZOI1VS6fM20KEqpNkowU7w1HaZNeYin81HsGFFsOXG6-5CFPUHo/exec";
+    const STORAGE_KEY_LANG = "dorm_gas_lang_v1";
+
+    // Bilingual dictionary (Traditional Chinese - Taiwan / English)
+    const I18N = {
+      zh: {
+        docTitle: "宿舍物品借用系統 — Dorm Inventory System",
+        appTitle: "宿舍物品借用系統",
+        appSubtitle: "Dorm Inventory System",
+        connSyncing: "同步中...",
+        connOk: "已連線",
+        connError: "連線異常",
+        btnSync: "重新整理",
+        tabForm: "借用登記",
+        tabMonitor: "借用紀錄與歸還",
+        errorBannerTitle: "無法連線至 Google 試算表資料庫",
+        btnRetry: "重試連線",
+        formHeading: "物品借用登記表",
+        formDesc: "僅列出目前狀態為「Available」的可借用物品，並請上傳學生證照片。",
+        labelItem: "選擇借用物品",
+        loadingItems: "-- 載入物品中 --",
+        selectItemPlaceholder: "-- 請選擇可借用物品 --",
+        noAvailOption: "-- 目前無可借用物品 --",
+        noAvailHint: "目前沒有可借用的物品，請先至「借用紀錄與歸還」辦理歸還或點擊重新整理。",
+        labelBorrower: "借用人姓名",
+        placeholderBorrower: "例如：陳小明 / Alex Chen",
+        labelRoomId: "房號 / 學號",
+        placeholderRoomId: "例如：304 / B1120001",
+        labelBorrowDate: "借用日期與時間",
+        labelReturnDate: "預計歸還日期與時間",
+        labelNotes: "備註",
+        labelOptional: "(選填)",
+        placeholderNotes: "例如：宿舍活動使用、臨時急需...",
+        labelPhoto: "學生證照片",
+        uploadCta: "點擊拍攝或選擇學生證照片",
+        uploadHint: "自動壓縮圖片（最大寬度 1000px，JPEG 品質 0.72）並轉為 Base64 上傳至 Google 雲端硬碟",
+        previewReadyTitle: "照片已壓縮就緒",
+        labelOrigSize: "原始大小：",
+        labelCompSize: "壓縮後大小：",
+        btnRemovePhoto: "移除 / 重新選擇",
+        formFooterNote: "送出後將同步寫入 Google 試算表與雲端硬碟 CardPic 資料夾。",
+        btnSubmit: "送出借用登記",
+        btnSubmitting: "上傳與儲存中...",
+        statAvail: "可借用",
+        statBorrowed: "借出中",
+        statReturned: "已歸還",
+        searchPlaceholder: "搜尋單號、物品編號/名稱、借用人或學號...",
+        filterPrefix: "狀態：",
+        filterAll: "全部",
+        filterBorrowed: "借出中",
+        filterReturned: "已歸還",
+        thTx: "單號",
+        thItem: "物品資訊",
+        thBorrower: "借用人 / 房號學號",
+        thDates: "借用 / 預計 / 實際時間",
+        thStatus: "狀態",
+        thActions: "操作",
+        lblBorrow: "借用：",
+        lblExpected: "預計：",
+        lblActual: "實際：",
+        notReturned: "尚未歸還",
+        statusBorrowed: "借出中",
+        statusReturned: "已歸還",
+        btnViewPhoto: "查看學生證",
+        btnReturn: "歸還",
+        btnDone: "已完成",
+        emptyTitle: "找不到符合條件的借用紀錄",
+        emptyDesc: "請嘗試調整搜尋關鍵字或篩選條件。",
+        footerText: "宿舍物品借用系統 &bull; 已即時串接 Google Apps Script、Google 試算表與雲端硬碟。",
+        modalPhotoTitle: "學生證照片預覽",
+        modalPhotoFallback: "若圖片無法直接顯示，請點擊下方連結開啟 Google 雲端硬碟檢視。",
+        modalPhotoLink: "在 Google 雲端硬碟開啟原圖",
+        btnClose: "關閉",
+        modalReturnTitle: "確認歸還",
+        btnCancel: "取消",
+        btnConfirmReturn: "確認歸還",
+        btnReturning: "處理中...",
+        confirmReturnMsg: (itemName, itemId, borrower) => `確認「${borrower}」已歸還 <strong class="text-white">${itemName}</strong> (${itemId}) 嗎？`,
+        toastInvalidImage: "請選擇有效的圖片檔案（JPG / PNG）。",
+        toastNeedItem: "請選擇要借用的物品。",
+        toastNeedBorrower: "請輸入借用人姓名。",
+        toastNeedRoomId: "請輸入房號或學號。",
+        toastNeedDates: "請填寫借用與預計歸還時間。",
+        toastDateOrder: "預計歸還時間不能早於借用時間。",
+        toastNeedPhoto: "請拍攝或上傳學生證照片。",
+        toastBorrowSuccess: (txId) => `借用登記成功！單號：${txId}`,
+        toastReturnSuccess: (txId) => `歸還成功！單號：${txId}`,
+        toastSyncSuccess: "已同步最新資料。",
+        toastApiError: (msg) => `操作失敗：${msg}`,
+        noPhotoAlert: "此筆紀錄沒有學生證照片連結。",
+      },
+      en: {
+        docTitle: "Dorm Inventory System — 宿舍物品借用系統",
+        appTitle: "Dorm Inventory System",
+        appSubtitle: "宿舍物品借用系統",
+        connSyncing: "Syncing...",
+        connOk: "Connected",
+        connError: "Error",
+        btnSync: "Sync",
+        tabForm: "Borrow Item",
+        tabMonitor: "Monitoring & Return",
+        errorBannerTitle: "Unable to connect to Google Sheets API",
+        btnRetry: "Retry",
+        formHeading: "Item Borrowing Form",
+        formDesc: 'Only items with "Available" status are listed. A Student ID photo is required.',
+        labelItem: "Select Item",
+        loadingItems: "-- Loading items --",
+        selectItemPlaceholder: "-- Choose an available item --",
+        noAvailOption: "-- No available items --",
+        noAvailHint: "No items are currently available. Please return an item or click Sync.",
+        labelBorrower: "Borrower Name",
+        placeholderBorrower: "e.g., Alex Chen",
+        labelRoomId: "Room No. / Student ID",
+        placeholderRoomId: "e.g., 304 / B1120001",
+        labelBorrowDate: "Borrow Date & Time",
+        labelReturnDate: "Expected Return Date & Time",
+        labelNotes: "Notes",
+        labelOptional: "(optional)",
+        placeholderNotes: "e.g., Dorm event or urgent need...",
+        labelPhoto: "Student ID Card Photo",
+        uploadCta: "Tap to capture or choose Student ID photo",
+        uploadHint: "Auto-compressed (max width 1000px, JPEG 0.72) to Base64 and uploaded to Google Drive",
+        previewReadyTitle: "Photo compressed & ready",
+        labelOrigSize: "Original size: ",
+        labelCompSize: "Compressed size: ",
+        btnRemovePhoto: "Remove / Replace",
+        formFooterNote: "Submissions sync directly to Google Sheets and the CardPic folder in Google Drive.",
+        btnSubmit: "Submit Request",
+        btnSubmitting: "Uploading & Saving...",
+        statAvail: "Available",
+        statBorrowed: "Borrowed",
+        statReturned: "Returned",
+        searchPlaceholder: "Search TX ID, item ID/name, borrower, or room...",
+        filterPrefix: "Status:",
+        filterAll: "All",
+        filterBorrowed: "Borrowed",
+        filterReturned: "Returned",
+        thTx: "TX ID",
+        thItem: "Item",
+        thBorrower: "Borrower / Room & ID",
+        thDates: "Borrow / Expected / Actual",
+        thStatus: "Status",
+        thActions: "Actions",
+        lblBorrow: "Borrow: ",
+        lblExpected: "Expected: ",
+        lblActual: "Actual: ",
+        notReturned: "Not returned",
+        statusBorrowed: "Borrowed",
+        statusReturned: "Returned",
+        btnViewPhoto: "View ID",
+        btnReturn: "Return",
+        btnDone: "Done",
+        emptyTitle: "No matching borrowing records",
+        emptyDesc: "Try adjusting your search keywords or status filter.",
+        footerText: "Dorm Inventory System &bull; Live integration with Google Apps Script, Sheets & Drive.",
+        modalPhotoTitle: "Student ID Photo Preview",
+        modalPhotoFallback: "If the image fails to load inline, use the link below to open it in Google Drive.",
+        modalPhotoLink: "Open original in Google Drive",
+        btnClose: "Close",
+        modalReturnTitle: "Confirm Return",
+        btnCancel: "Cancel",
+        btnConfirmReturn: "Confirm Return",
+        btnReturning: "Processing...",
+        confirmReturnMsg: (itemName, itemId, borrower) => `Confirm that <strong>${borrower}</strong> has returned <strong class="text-white">${itemName}</strong> (${itemId})?`,
+        toastInvalidImage: "Please select a valid image file (JPG / PNG).",
+        toastNeedItem: "Please select an available item.",
+        toastNeedBorrower: "Please enter the borrower name.",
+        toastNeedRoomId: "Please enter Room No. or Student ID.",
+        toastNeedDates: "Please fill in both borrow and return dates.",
+        toastDateOrder: "Expected return time cannot be earlier than borrow time.",
+        toastNeedPhoto: "Please capture or upload a Student ID card photo.",
+        toastBorrowSuccess: (txId) => `Borrow recorded! TX ID: ${txId}`,
+        toastReturnSuccess: (txId) => `Item returned! TX ID: ${txId}`,
+        toastSyncSuccess: "Data synced with Google Sheets.",
+        toastApiError: (msg) => `Error: ${msg}`,
+        noPhotoAlert: "No Student ID photo URL available for this record.",
+      },
+    };
+
+    // App State
+    let currentLang = "zh";
+    let items = [];
+    let logs = [];
+    let currentFilter = "all";
+    let compressedPhotoBase64 = "";
+    let pendingReturnTx = null;
+    let isLoading = false;
+
+    function t() {
+      return I18N[currentLang];
+    }
+
+    // ==================== INITIALIZATION ====================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadLanguage();
+      setDefaultDates();
+      bindEvents();
+      applyLanguage();
+      fetchAllData(false);
+    });
+
+    function loadLanguage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_LANG);
+        currentLang = saved === "en" ? "en" : "zh";
+      } catch (e) {
+        currentLang = "zh";
+      }
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      try {
+        localStorage.setItem(STORAGE_KEY_LANG, currentLang);
+      } catch (e) {}
+      applyLanguage();
+      renderAll();
+    }
+
+    function applyLanguage() {
+      const d = t();
+      document.documentElement.lang = currentLang === "zh" ? "zh-Hant-TW" : "en";
+      document.title = d.docTitle;
+
+      document.getElementById("appTitle").textContent = d.appTitle;
+      document.getElementById("appSubtitle").textContent = d.appSubtitle;
+      document.getElementById("btnSyncText").textContent = d.btnSync;
+      document.getElementById("langToggleLabel").textContent = currentLang === "zh" ? "繁中 / EN" : "EN / 繁中";
+
+      document.getElementById("tabFormLabel").textContent = d.tabForm;
+      document.getElementById("tabMonitorLabel").textContent = d.tabMonitor;
+
+      document.getElementById("errorBannerTitle").textContent = d.errorBannerTitle;
+      document.getElementById("btnRetryFetch").textContent = d.btnRetry;
+
+      document.getElementById("formHeading").textContent = d.formHeading;
+      document.getElementById("formDesc").textContent = d.formDesc;
+      document.getElementById("labelItem").textContent = d.labelItem;
+      document.getElementById("noAvailableHint").textContent = d.noAvailHint;
+      document.getElementById("labelBorrower").textContent = d.labelBorrower;
+      document.getElementById("inputBorrower").placeholder = d.placeholderBorrower;
+      document.getElementById("labelRoomId").textContent = d.labelRoomId;
+      document.getElementById("inputRoomId").placeholder = d.placeholderRoomId;
+      document.getElementById("labelBorrowDate").textContent = d.labelBorrowDate;
+      document.getElementById("labelReturnDate").textContent = d.labelReturnDate;
+      document.getElementById("labelNotes").textContent = d.labelNotes;
+      document.getElementById("labelOptional").textContent = d.labelOptional;
+      document.getElementById("inputNotes").placeholder = d.placeholderNotes;
+      document.getElementById("labelPhoto").textContent = d.labelPhoto;
+      document.getElementById("uploadCta").textContent = d.uploadCta;
+      document.getElementById("uploadHint").textContent = d.uploadHint;
+      document.getElementById("previewReadyTitle").textContent = d.previewReadyTitle;
+      document.getElementById("labelOrigSize").textContent = d.labelOrigSize;
+      document.getElementById("labelCompSize").textContent = d.labelCompSize;
+      document.getElementById("btnRemovePhotoText").textContent = d.btnRemovePhoto;
+      document.getElementById("formFooterNote").textContent = d.formFooterNote;
+      document.getElementById("btnSubmitText").textContent = d.btnSubmit;
+
+      document.getElementById("statAvailLabel").textContent = d.statAvail;
+      document.getElementById("statBorrowedLabel").textContent = d.statBorrowed;
+      document.getElementById("statReturnedLabel").textContent = d.statReturned;
+      document.getElementById("inputSearch").placeholder = d.searchPlaceholder;
+      document.getElementById("filterPrefix").textContent = d.filterPrefix;
+      document.getElementById("filterBtnAll").textContent = d.filterAll;
+      document.getElementById("filterBtnBorrowed").textContent = d.filterBorrowed;
+      document.getElementById("filterBtnReturned").textContent = d.filterReturned;
+      document.getElementById("thTx").textContent = d.thTx;
+      document.getElementById("thItem").textContent = d.thItem;
+      document.getElementById("thBorrower").textContent = d.thBorrower;
+      document.getElementById("thDates").textContent = d.thDates;
+      document.getElementById("thStatus").textContent = d.thStatus;
+      document.getElementById("thActions").textContent = d.thActions;
+      document.getElementById("emptyTitle").textContent = d.emptyTitle;
+      document.getElementById("emptyDesc").textContent = d.emptyDesc;
+      document.getElementById("footerText").innerHTML = d.footerText;
+
+      document.getElementById("modalPhotoTitle").textContent = d.modalPhotoTitle;
+      document.getElementById("modalPhotoFallbackMsg").textContent = d.modalPhotoFallback;
+      document.getElementById("modalPhotoLink").textContent = d.modalPhotoLink;
+      document.getElementById("btnClosePhoto").textContent = d.btnClose;
+      document.getElementById("modalReturnTitle").textContent = d.modalReturnTitle;
+      document.getElementById("btnCancelReturn").textContent = d.btnCancel;
+      document.getElementById("btnConfirmReturnText").textContent = d.btnConfirmReturn;
+    }
+
+    function setConnectionState(state) {
+      const dot = document.getElementById("connDot");
+      const text = document.getElementById("connText");
+      const d = t();
+
+      if (state === "syncing") {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+        text.textContent = d.connSyncing;
+      } else if (state === "ok") {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = d.connOk;
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-rose-400";
+        text.textContent = d.connError;
+      }
+    }
+
+    // ==================== DATE HELPERS ====================
+    function toDateTimeLocalInput(dateObj) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+    }
+
+    // Convert datetime-local "YYYY-MM-DDTHH:mm" -> API format "YYYY-MM-DD HH:mm"
+    function toApiDateString(val) {
+      if (!val) return "";
+      return String(val).replace("T", " ").slice(0, 16);
+    }
+
+    function setDefaultDates() {
+      const now = new Date();
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      document.getElementById("inputBorrowDate").value = toDateTimeLocalInput(now);
+      document.getElementById("inputReturnDate").value = toDateTimeLocalInput(tomorrow);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    // ==================== GAS API CALLS ====================
+    async function fetchAllData(showSuccessToast = false) {
+      if (isLoading) return;
+      isLoading = true;
+      setConnectionState("syncing");
+      document.getElementById("btnSync").disabled = true;
+      document.getElementById("syncIcon").classList.add("animate-spin");
+      document.getElementById("errorBanner").classList.add("hidden");
+
+      try {
+        const res = await fetch(`${GAS_URL}?action=all`, { method: "GET" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        if (json.status !== "success") {
+          throw new Error(json.message || "Unexpected API response");
+        }
+
+        items = Array.isArray(json.items) ? json.items : [];
+        logs = Array.isArray(json.logs) ? json.logs.slice().reverse() : [];
+
+        setConnectionState("ok");
+        renderAll();
+        if (showSuccessToast) showToast(t().toastSyncSuccess, "success");
+      } catch (err) {
+        console.error("GAS fetchAllData error:", err);
+        setConnectionState("error");
+        document.getElementById("errorBannerDetail").textContent = err.message || String(err);
+        document.getElementById("errorBanner").classList.remove("hidden");
+        showToast(t().toastApiError(err.message), "error");
+        renderAll();
+      } finally {
+        isLoading = false;
+        document.getElementById("btnSync").disabled = false;
+        document.getElementById("syncIcon").classList.remove("animate-spin");
+      }
+    }
+
+    async function handleBorrowSubmit(e) {
+      e.preventDefault();
+      const d = t();
+
+      const itemId = document.getElementById("inputItem").value.trim();
+      const borrowerName = document.getElementById("inputBorrower").value.trim();
+      const roomOrStudentId = document.getElementById("inputRoomId").value.trim();
+      const borrowDateRaw = document.getElementById("inputBorrowDate").value;
+      const expectedReturnRaw = document.getElementById("inputReturnDate").value;
+      const notes = document.getElementById("inputNotes").value.trim();
+
+      if (!itemId) return showToast(d.toastNeedItem, "error");
+      if (!borrowerName) return showToast(d.toastNeedBorrower, "error");
+      if (!roomOrStudentId) return showToast(d.toastNeedRoomId, "error");
+      if (!borrowDateRaw || !expectedReturnRaw) return showToast(d.toastNeedDates, "error");
+      if (new Date(expectedReturnRaw) < new Date(borrowDateRaw)) return showToast(d.toastDateOrder, "error");
+      if (!compressedPhotoBase64) return showToast(d.toastNeedPhoto, "error");
+
+      const selectedItem = items.find((i) => String(i.id_item).trim() === itemId);
+      const itemName = selectedItem ? selectedItem.name_item : itemId;
+
+      const btnSubmit = document.getElementById("btnSubmit");
+      const btnText = document.getElementById("btnSubmitText");
+      const btnSpinner = document.getElementById("btnSubmitSpinner");
+
+      btnSubmit.disabled = true;
+      btnText.textContent = d.btnSubmitting;
+      btnSpinner.classList.remove("hidden");
+
+      const payload = {
+        action: "borrow",
+        item_id: itemId,
+        item_name: itemName,
+        borrower_name: borrowerName,
+        room_or_student_id: roomOrStudentId,
+        borrow_date: toApiDateString(borrowDateRaw),
+        expected_return_date: toApiDateString(expectedReturnRaw),
+        notes: notes,
+        student_id_photo_base64: compressedPhotoBase64,
+      };
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        if (json.status !== "success") {
+          throw new Error(json.message || "Borrow request failed");
+        }
+
+        showToast(d.toastBorrowSuccess(json.transaction_id || "-"), "success");
+        document.getElementById("borrowForm").reset();
+        clearPhotoPreview();
+        setDefaultDates();
+        await fetchAllData(false);
+      } catch (err) {
+        console.error("GAS borrow error:", err);
+        showToast(d.toastApiError(err.message), "error");
+      } finally {
+        btnSubmit.disabled = false;
+        btnText.textContent = d.btnSubmit;
+        btnSpinner.classList.add("hidden");
+      }
+    }
+
+    async function executeReturn() {
+      if (!pendingReturnTx) return;
+      const d = t();
+      const btnConfirm = document.getElementById("btnConfirmReturn");
+      const btnText = document.getElementById("btnConfirmReturnText");
+      const spinner = document.getElementById("btnReturnSpinner");
+
+      btnConfirm.disabled = true;
+      btnText.textContent = d.btnReturning;
+      spinner.classList.remove("hidden");
+
+      const payload = {
+        action: "return",
+        transaction_id: pendingReturnTx.Transaction_id,
+        item_id: pendingReturnTx.item_id,
+      };
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        if (json.status !== "success") {
+          throw new Error(json.message || "Return request failed");
+        }
+
+        showToast(d.toastReturnSuccess(json.transaction_id || pendingReturnTx.Transaction_id), "success");
+        toggleModal("modalReturn", false);
+        pendingReturnTx = null;
+        await fetchAllData(false);
+      } catch (err) {
+        console.error("GAS return error:", err);
+        showToast(d.toastApiError(err.message), "error");
+      } finally {
+        btnConfirm.disabled = false;
+        btnText.textContent = d.btnConfirmReturn;
+        spinner.classList.add("hidden");
+      }
+    }
+
+    // ==================== EVENTS ====================
+    function bindEvents() {
+      document.getElementById("btnLangToggle").addEventListener("click", toggleLanguage);
+      document.getElementById("btnSync").addEventListener("click", () => fetchAllData(true));
+      document.getElementById("btnRetryFetch").addEventListener("click", () => fetchAllData(true));
+
+      document.getElementById("tabBtnForm").addEventListener("click", () => switchTab("form"));
+      document.getElementById("tabBtnMonitor").addEventListener("click", () => switchTab("monitor"));
+
+      document.getElementById("inputPhoto").addEventListener("change", handlePhotoUpload);
+      document.getElementById("btnRemovePhoto").addEventListener("click", clearPhotoPreview);
+      document.getElementById("borrowForm").addEventListener("submit", handleBorrowSubmit);
+      document.getElementById("inputSearch").addEventListener("input", renderLogs);
+
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentFilter = btn.dataset.filter;
+          document.querySelectorAll(".filter-btn").forEach((b) => {
+            b.className = "filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] transition";
+          });
+          btn.className = "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500 text-white transition";
+          renderLogs();
+        });
+      });
+
+      document.getElementById("btnClosePhotoX").addEventListener("click", () => toggleModal("modalPhoto", false));
+      document.getElementById("btnClosePhoto").addEventListener("click", () => toggleModal("modalPhoto", false));
+      document.getElementById("btnCancelReturn").addEventListener("click", () => {
+        pendingReturnTx = null;
+        toggleModal("modalReturn", false);
+      });
+      document.getElementById("btnConfirmReturn").addEventListener("click", executeReturn);
+
+      // Image error fallback inside photo modal
+      document.getElementById("modalPhotoImg").addEventListener("error", () => {
+        document.getElementById("modalPhotoFallbackMsg").classList.remove("hidden");
+      });
+
+      ["modalPhoto", "modalReturn"].forEach((id) => {
+        document.getElementById(id).addEventListener("click", (e) => {
+          if (e.target.id === id) toggleModal(id, false);
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      const isForm = tab === "form";
+      document.getElementById("sectionForm").classList.toggle("hidden", !isForm);
+      document.getElementById("sectionMonitor").classList.toggle("hidden", isForm);
+
+      const btnForm = document.getElementById("tabBtnForm");
+      const btnMonitor = document.getElementById("tabBtnMonitor");
+
+      if (isForm) {
+        btnForm.className = "relative px-4 py-3 text-sm font-semibold text-indigo-400 border-b-2 border-indigo-500 transition-colors flex items-center gap-2";
+        btnMonitor.className = "relative px-4 py-3 text-sm font-medium text-[#94a3b8] hover:text-[#f8fafc] border-b-2 border-transparent transition-colors flex items-center gap-2";
+      } else {
+        btnMonitor.className = "relative px-4 py-3 text-sm font-semibold text-indigo-400 border-b-2 border-indigo-500 transition-colors flex items-center gap-2";
+        btnForm.className = "relative px-4 py-3 text-sm font-medium text-[#94a3b8] hover:text-[#f8fafc] border-b-2 border-transparent transition-colors flex items-center gap-2";
+      }
+    }
+
+    function toggleModal(id, show) {
+      document.getElementById(id).classList.toggle("hidden", !show);
+    }
+
+    // ==================== IMAGE COMPRESSION (MAX 1000PX, JPEG 0.72) ====================
+    function handlePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        showToast(t().toastInvalidImage, "error");
+        e.target.value = "";
+        return;
+      }
+
+      const originalSize = file.size;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const MAX_WIDTH = 1000;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_WIDTH) {
+            height = Math.round((height * MAX_WIDTH) / width);
+            width = MAX_WIDTH;
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          compressedPhotoBase64 = canvas.toDataURL("image/jpeg", 0.72);
+          const body = compressedPhotoBase64.split(",")[1] || "";
+          const compressedBytes = Math.round((body.length * 3) / 4);
+
+          document.getElementById("photoPreviewImg").src = compressedPhotoBase64;
+          document.getElementById("sizeOriginal").textContent = formatBytes(originalSize);
+          document.getElementById("sizeCompressed").textContent = formatBytes(compressedBytes);
+          document.getElementById("photoPreviewWrap").classList.remove("hidden");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhotoPreview() {
+      compressedPhotoBase64 = "";
+      document.getElementById("inputPhoto").value = "";
+      document.getElementById("photoPreviewImg").src = "";
+      document.getElementById("photoPreviewWrap").classList.add("hidden");
+    }
+
+    // ==================== MODALS ====================
+    function openPhotoModal(txId) {
+      const tx = logs.find((l) => String(l.Transaction_id) === String(txId));
+      if (!tx || !tx.student_id_photo_url) {
+        return showToast(t().noPhotoAlert, "error");
+      }
+      document.getElementById("modalPhotoSub").textContent = `${tx.borrower_name || "-"} — ${tx.room_or_student_id || "-"}`;
+      document.getElementById("modalPhotoFallbackMsg").classList.add("hidden");
+      document.getElementById("modalPhotoImg").src = tx.student_id_photo_url;
+      document.getElementById("modalPhotoLink").href = tx.student_id_photo_url;
+      toggleModal("modalPhoto", true);
+    }
+
+    function openReturnModal(txId) {
+      const tx = logs.find((l) => String(l.Transaction_id) === String(txId));
+      if (!tx) return;
+      pendingReturnTx = tx;
+      document.getElementById("modalReturnText").innerHTML = t().confirmReturnMsg(
+        tx.item_name || tx.item_id,
+        tx.item_id,
+        tx.borrower_name || "-"
+      );
+      toggleModal("modalReturn", true);
+    }
+
+    // ==================== RENDERING ====================
+    function renderAll() {
+      renderItemDropdown();
+      renderStats();
+      renderLogs();
+    }
+
+    function renderItemDropdown() {
+      const d = t();
+      const select = document.getElementById("inputItem");
+      const hint = document.getElementById("noAvailableHint");
+
+      const availableItems = items.filter(
+        (i) => String(i.status_availability || "").trim().toLowerCase() === "available"
+      );
+
+      select.innerHTML = "";
+      if (isLoading && items.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = d.loadingItems;
+        select.appendChild(opt);
+        select.disabled = true;
+        hint.classList.add("hidden");
+        return;
+      }
+
+      if (availableItems.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = d.noAvailOption;
+        select.appendChild(opt);
+        select.disabled = true;
+        hint.classList.remove("hidden");
+      } else {
+        select.disabled = false;
+        hint.classList.add("hidden");
+        const ph = document.createElement("option");
+        ph.value = "";
+        ph.textContent = d.selectItemPlaceholder;
+        select.appendChild(ph);
+
+        availableItems.forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = item.id_item;
+          const cat = item.Category ? ` (${item.Category})` : "";
+          opt.textContent = `${item.id_item} - ${item.name_item}${cat}`;
+          select.appendChild(opt);
+        });
+      }
+    }
+
+    function renderStats() {
+      const availCount = items.filter(
+        (i) => String(i.status_availability || "").trim().toLowerCase() === "available"
+      ).length;
+      const borrowedCount = logs.filter(
+        (l) => String(l.status || "").trim().toLowerCase() === "borrowed"
+      ).length;
+      const returnedCount = logs.filter(
+        (l) => String(l.status || "").trim().toLowerCase() === "returned"
+      ).length;
+
+      document.getElementById("statAvailable").textContent = availCount;
+      document.getElementById("statBorrowed").textContent = borrowedCount;
+      document.getElementById("statReturned").textContent = returnedCount;
+      document.getElementById("badgeBorrowedCount").textContent = borrowedCount;
+    }
+
+    function renderLogs() {
+      const d = t();
+      const query = document.getElementById("inputSearch").value.trim().toLowerCase();
+
+      const filtered = logs.filter((tx) => {
+        const statusLower = String(tx.status || "").trim().toLowerCase();
+        const matchStatus = currentFilter === "all" || statusLower === currentFilter;
+        const matchQuery =
+          !query ||
+          String(tx.Transaction_id || "").toLowerCase().includes(query) ||
+          String(tx.item_id || "").toLowerCase().includes(query) ||
+          String(tx.item_name || "").toLowerCase().includes(query) ||
+          String(tx.borrower_name || "").toLowerCase().includes(query) ||
+          String(tx.room_or_student_id || "").toLowerCase().includes(query);
+        return matchStatus && matchQuery;
+      });
+
+      const tbody = document.getElementById("tableBodyDesktop");
+      const mobileList = document.getElementById("cardListMobile");
+      const emptyState = document.getElementById("emptyState");
+
+      tbody.innerHTML = "";
+      mobileList.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      filtered.forEach((tx) => {
+        const isBorrowed = String(tx.status || "").trim().toLowerCase() === "borrowed";
+        const statusLabel = isBorrowed ? d.statusBorrowed : d.statusReturned;
+        const badgeClass = isBorrowed
+          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+          : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        const safeTxId = String(tx.Transaction_id || "").replace(/'/g, "\\'");
+
+        // Desktop Row
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-800/60 transition-colors";
+        tr.innerHTML = `
+          <td class="px-5 py-4 align-top font-semibold text-[#f8fafc] whitespace-nowrap">${tx.Transaction_id || "-"}</td>
+          <td class="px-5 py-4 align-top">
+            <div class="font-medium text-[#f8fafc]">${tx.item_name || "-"}</div>
+            <div class="text-xs text-[#94a3b8] mt-0.5">${tx.item_id || "-"}</div>
+          </td>
+          <td class="px-5 py-4 align-top">
+            <div class="font-medium text-[#f8fafc]">${tx.borrower_name || "-"}</div>
+            <div class="text-xs text-[#94a3b8] mt-0.5">${tx.room_or_student_id || "-"}</div>
+          </td>
+          <td class="px-5 py-4 align-top text-xs space-y-1">
+            <div class="text-[#94a3b8]"><span>${d.lblBorrow}</span><span class="text-[#f8fafc]">${tx.borrow_date || "-"}</span></div>
+            <div class="text-[#94a3b8]"><span>${d.lblExpected}</span><span class="text-[#f8fafc]">${tx.expected_return_date || "-"}</span></div>
+            <div class="text-[#94a3b8]"><span>${d.lblActual}</span>${tx.actual_return_date ? `<span class="text-emerald-400 font-medium">${tx.actual_return_date}</span>` : `<span>${d.notReturned}</span>`}</div>
+          </td>
+          <td class="px-5 py-4 align-top whitespace-nowrap">
+            <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${statusLabel}</span>
+          </td>
+          <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-1.5">
+            <button type="button" onclick="openPhotoModal('${safeTxId}')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-[#f8fafc] transition">
+              ${d.btnViewPhoto}
+            </button>
+            ${
+              isBorrowed
+                ? `<button type="button" onclick="openReturnModal('${safeTxId}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500 hover:bg-indigo-600 text-white transition">${d.btnReturn}</button>`
+                : `<button type="button" disabled class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-500 cursor-not-allowed">${d.btnDone}</button>`
+            }
+          </td>
+        `;
+        tbody.appendChild(tr);
+
+        // Mobile Card
+        const card = document.createElement("div");
+        card.className = "p-4 space-y-3";
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold text-indigo-400">${tx.Transaction_id || "-"}</p>
+              <p class="text-sm font-bold text-[#f8fafc] mt-0.5">${tx.item_name || "-"} <span class="font-normal text-[#94a3b8]">(${tx.item_id || "-"})</span></p>
+            </div>
+            <span class="shrink-0 inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${statusLabel}</span>
+          </div>
+          <div class="text-xs text-[#94a3b8] space-y-1 bg-[#0f172a] rounded-xl p-3 border border-[#334155]">
+            <p><strong class="text-[#f8fafc]">${tx.borrower_name || "-"}</strong> (${tx.room_or_student_id || "-"})</p>
+            <p>${d.lblBorrow}<span class="text-[#f8fafc]">${tx.borrow_date || "-"}</span></p>
+            <p>${d.lblExpected}<span class="text-[#f8fafc]">${tx.expected_return_date || "-"}</span></p>
+            <p>${d.lblActual}${tx.actual_return_date ? `<span class="text-emerald-400 font-medium">${tx.actual_return_date}</span>` : d.notReturned}</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="openPhotoModal('${safeTxId}')" class="flex-1 py-2 rounded-xl text-xs font-medium bg-slate-700 hover:bg-slate-600 text-[#f8fafc] transition">
+              ${d.btnViewPhoto}
+            </button>
+            ${
+              isBorrowed
+                ? `<button type="button" onclick="openReturnModal('${safeTxId}')" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-500 hover:bg-indigo-600 text-white transition">${d.btnReturn}</button>`
+                : `<button type="button" disabled class="flex-1 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-500 cursor-not-allowed">${d.btnDone}</button>`
+            }
+          </div>
+        `;
+        mobileList.appendChild(card);
+      });
+    }
+
+    // ==================== TOAST ====================
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-600 text-white border border-emerald-500/50",
+        error: "bg-rose-600 text-white border border-rose-500/50",
+        info: "bg-slate-700 text-[#f8fafc] border border-[#334155]",
+      };
+      toast.className = `pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-lg fade-in ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.25s ease";
+        setTimeout(() => toast.remove(), 250);
+      }, 3500);
+    }
+  </script>
+</body>
+</html>
